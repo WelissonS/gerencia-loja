@@ -294,6 +294,17 @@
   .erro { color: var(--perigo); font-weight: 600; margin: 0 0 10px; }
   #dlg-conf .corpo { padding: 18px; }
   #dlg-conf p { margin: 0 0 16px; color: var(--texto); white-space: pre-line; }
+  #dlg-widget { width: min(560px, calc(100vw - 28px)); }
+  #dlg-widget .corpo { padding: 18px; max-height: calc(100vh - 60px); overflow-y: auto; }
+  #dlg-widget p { margin: 0 0 14px; color: var(--texto); }
+  .wg-op { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+  .wg-op .bt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 120px; padding: 14px 8px; text-align: center; line-height: 1.3; }
+  .wg-op .bt small { font-weight: 400; color: var(--suave); font-size: .82rem; }
+  .wg-op svg { width: 44px; height: 44px; }
+  .wg-lista { display: grid; gap: 14px; margin: 0 0 14px; }
+  .wg-item { border: 1px solid var(--linha); border-radius: 10px; padding: 10px; }
+  .wg-item img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: contain; border-radius: 6px; background: #fff; margin-bottom: 8px; }
+  .wg-item strong { display: block; margin-bottom: 8px; word-break: break-all; font-size: .9rem; }
 
   dialog.folha { width: min(780px, calc(100vw - 24px)); max-width: none; height: min(88vh, 920px); max-height: none; overflow: hidden; }
   dialog.folha[open] { display: flex; flex-direction: column; }
@@ -437,6 +448,7 @@
     .exportar { padding: 12px; }
     .exp-linha .grupo-bt { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .exp-linha .bt { min-width: 0; padding: 9px 8px; }
+    .exp-linha .bt-widget { grid-column: 1 / -1; }
     .topo-tit p { font-size: .76rem; }
     .cat-cab .bt.peq { padding: 4px 9px; font-size: .85rem; }
     .etq-novo { font-size: .64rem; padding: 2px 6px; }
@@ -532,6 +544,7 @@
         <button class="bt" data-acao="gerar-pdf">Gerar PDF</button>
         <button class="bt" data-acao="copiar-texto">Copiar texto</button>
         <button class="bt primario bt-comp" data-acao="compartilhar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"></circle><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="19" r="2.5"></circle><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"></path></svg>Compartilhar</button>
+        <button class="bt bt-comp bt-widget" data-acao="widget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="M3 9h18M12 9v11"></path></svg>Imagens para widget</button>
       </div>
     </div>
     <button type="button" class="bt-opcoes" data-acao="opcoes-img" aria-expanded="false" aria-controls="painel-imagem">Opções da imagem (qualidade e nome do arquivo)</button>
@@ -629,6 +642,10 @@
   </div>
 </dialog>
 
+<dialog id="dlg-widget" aria-labelledby="wg-tit">
+  <div class="corpo" id="wg-corpo"></div>
+</dialog>
+
 <div id="barra-salvar" role="region" aria-label="Salvar alterações">
   <div class="bs-in">
     <span id="bs-txt">Tudo salvo</span>
@@ -672,7 +689,7 @@ const CHAVE_SALVO = 'tabela-precos-salvo';      // última versão SALVA (gravad
 const CHAVE_ANTES_V4 = 'tabela-precos-antes-da-v4';
 const CHAVE_CORROMPIDO = 'tabela-precos-dados-ilegiveis';
 const VERSAO = 4;
-const VERSAO_APP = '5.8';
+const VERSAO_APP = '5.9';
 const MAX_HIST = 3000;
 const NOVO = '__novo__';
 
@@ -1827,7 +1844,7 @@ function atualizarInfoBusca(buscando, total) {
 const CHAVE_CONSULTA = 'tabela-precos-consulta'; // só deste aparelho
 let consulta = false;
 try { consulta = localStorage.getItem(CHAVE_CONSULTA) === '1'; } catch (e) { consulta = false; }
-const ACOES_CONSULTA = new Set(['alternar-cat', 'sec-menu', 'sec', 'gerar-png', 'gerar-pdf', 'compartilhar', 'copiar-texto', 'opcoes-img', 'busca-limpar', 'consulta', 'conf-sim', 'conf-nao']);
+const ACOES_CONSULTA = new Set(['alternar-cat', 'sec-menu', 'sec', 'gerar-png', 'gerar-pdf', 'compartilhar', 'copiar-texto', 'opcoes-img', 'busca-limpar', 'consulta', 'conf-sim', 'conf-nao', 'widget', 'wg-tipo', 'wg-fechar', 'wg-baixar', 'wg-comp', 'wg-todas']);
 function aplicarConsulta() {
   document.body.classList.toggle('consulta', consulta);
   const b = document.querySelector('.bt-consulta');
@@ -2998,6 +3015,12 @@ document.addEventListener('click', async e => {
     case 'opcoes-img': { const pi = document.getElementById('painel-imagem'); pi.hidden = !pi.hidden; bt.setAttribute('aria-expanded', String(!pi.hidden)); break; }
     case 'compartilhar': gerarPNG(true); break;
     case 'gerar-pdf': gerarPDF(); break;
+    case 'widget': abrirWidget(); break;
+    case 'wg-tipo': gerarWidgets(bt.dataset.tipo); break;
+    case 'wg-fechar': fecharWidget(); break;
+    case 'wg-baixar': { const w = widgetLista[Number(bt.dataset.i)]; if (w) entregar(w.blob, w.nome).then(onde => avisar('Imagem salva: ' + w.nome + (onde === 'pasta' ? ' (na pasta escolhida)' : ''), null, 'ok')); break; }
+    case 'wg-comp': { const w = widgetLista[Number(bt.dataset.i)]; if (w) compartilharArquivo(w.blob, w.nome); break; }
+    case 'wg-todas': baixarTodosWidgets(); break;
   }
 });
 
@@ -4278,6 +4301,221 @@ function gerarPNG(compartilhar) {
       r2.cv.toBlob(fim, 'image/png');
     }, 'image/png');
   }, 30);
+}
+
+/* ---------- Imagens para widget ----------
+   Uma imagem por categoria (segue o "O que vai na imagem"), para pôr num widget de foto na tela inicial.
+   Tablet: 2 colunas, 1200 x 900 pontos (4:3, deitada). Celular: 1 coluna, 390 x 844 pontos (em pé).
+   As qualidades com 2 ou mais peças na categoria viram colunas de preço (ex.: JK e Soft OLED lado a lado).
+   Peça sem qualidade, ou com uma qualidade que só aparece uma vez, fica na primeira coluna,
+   com a qualidade numa etiqueta ao lado do modelo. */
+const WIDGET = {
+  tablet: { W: 1200, H: 900, escala: 2, colunas: 2, topo: 92, cab: 40, rodape: 40, pad: 28, vao: 12, linhaMax: 80, titulo: 56, sub: 26 },
+  celular: { W: 390, H: 844, escala: 3, colunas: 1, topo: 66, cab: 28, rodape: 30, pad: 14, vao: 8, linhaMax: 46, titulo: 30, sub: 14 }
+};
+const COR_SEM_ESTOQUE = { fundo: '#fbd3d3', texto: '#b91c1c', borda: '#f0a8a8' };
+function tabelaWidget(b) {
+  const conta = {};
+  b.itens.forEach(it => { if (it.qual && qualidade(it.qual)) conta[it.qual] = (conta[it.qual] || 0) + 1; });
+  const cols = state.qualidades.filter(q => (conta[q.id] || 0) >= 2).map(q => q.id);
+  const linhas = [], porChave = {};
+  b.itens.forEach(it => {
+    let k = cols.indexOf(it.qual);
+    const q = qualidade(it.qual);
+    const etq = k < 0 && q ? q.nome : '';
+    if (k < 0) k = 0;
+    const chave = String(it.modelo || '').trim().toUpperCase() + '|' + etq;
+    let ln = porChave[chave];
+    if (!ln || ln.cel[k]) { ln = { modelo: String(it.modelo || '').trim(), etq: etq, cel: [] }; linhas.push(ln); porChave[chave] = ln; }
+    ln.cel[k] = it;
+  });
+  return { cols: cols.length ? cols : [null], linhas: linhas };
+}
+function corValida(c, padrao) { return /^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : padrao; }
+function desenharWidget(cv, b, tipo, escala) {
+  const L = WIDGET[tipo] || WIDGET.tablet, m = marca(), c = b.cat;
+  const t = tabelaWidget(b), nc = t.cols.length;
+  const W = L.W, H = L.H, e = escala || L.escala;
+  cv.width = Math.round(W * e); cv.height = Math.round(H * e);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(e, 0, 0, e, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+
+  /* Faixa do topo, na cor da categoria */
+  const corCat = corValida(c.cor, '#002060');
+  ctx.fillStyle = corCat; ctx.fillRect(0, 0, W, L.topo);
+  const escuro = !claro(corCat);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const tit = String(c.nome || '').toUpperCase(), sub = String(m.nome || '');
+  ctx.font = fonte(600, L.sub); const wSub = sub ? ctx.measureText(sub).width + L.sub * 0.6 : 0;
+  espaco(ctx, tipo === 'tablet' ? 2 : 1);
+  ajustar(ctx, tit, 900, L.titulo, 14, W - L.pad * 2 - wSub, false);
+  ctx.fillStyle = escuro ? '#ffffff' : '#0b1220';
+  ctx.fillText(tit, L.pad, L.topo / 2 + 1);
+  const wTit = ctx.measureText(tit).width;
+  espaco(ctx, 0);
+  if (sub) {
+    ctx.font = fonte(600, L.sub); ctx.fillStyle = escuro ? 'rgba(255,255,255,.8)' : 'rgba(11,18,32,.7)';
+    ctx.fillText(sub, L.pad + wTit + L.sub * 0.6, L.topo / 2 + L.titulo * 0.12);
+  }
+
+  /* Medidas das linhas: a letra cresce até o máximo que cabe */
+  const n = Math.max(1, t.linhas.length), porCol = Math.ceil(n / L.colunas);
+  const y0 = L.topo + 6, yLin = y0 + L.cab, area = H - L.rodape - yLin - 4;
+  const lh = Math.min(L.linhaMax, area / porCol);
+  const largCol = W / L.colunas, util = largCol - L.pad * 2;
+  const wPreco = L.colunas === 2 ? (nc === 1 ? 170 : nc === 2 ? 140 : Math.max(96, Math.floor(300 / nc))) : (nc === 1 ? 104 : nc === 2 ? 92 : Math.max(62, Math.floor(196 / nc)));
+  const wMod = util - nc * (wPreco + L.vao);
+  const fMod = lh * (nc === 1 ? 0.55 : 0.48), fPreco = lh * (nc === 1 ? 0.47 : 0.42);
+  const ph = lh * 0.66, raio = ph * 0.24;
+
+  /* Marca d'água da loja, se houver, atrás das linhas */
+  logoAoFundo(ctx, 0, W, yLin, porCol * lh);
+
+  /* Linha entre as duas colunas */
+  if (L.colunas === 2 && t.linhas.length > porCol) { ctx.fillStyle = corCat; ctx.fillRect(largCol - 1, y0, 2, L.cab + porCol * lh); }
+
+  let algumSemEstoque = false;
+  for (let col = 0; col < L.colunas; col++) {
+    const x0 = col * largCol + L.pad;
+    const fatia = t.linhas.slice(col * porCol, (col + 1) * porCol);
+    if (!fatia.length) continue;
+    /* Cabeçalho: MODELO e o nome de cada coluna de preço */
+    const fCab = L.cab * 0.5;
+    ctx.fillStyle = '#1f2937'; ctx.textAlign = 'left';
+    espaco(ctx, tipo === 'tablet' ? 1 : 0.5);
+    ctx.font = fonte(800, fCab);
+    ctx.fillText('MODELO', x0, y0 + L.cab / 2);
+    t.cols.forEach((qid, k) => {
+      const nome = qid ? qualidade(qid).nome.toUpperCase() : 'PREÇO';
+      ajustar(ctx, nome, 800, fCab, 7, wPreco, false);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#1f2937';
+      ctx.fillText(nome, x0 + wMod + L.vao + k * (wPreco + L.vao) + wPreco / 2, y0 + L.cab / 2);
+    });
+    espaco(ctx, 0);
+
+    fatia.forEach((ln, i) => {
+      const ry = yLin + i * lh, cy = ry + lh / 2;
+      ctx.fillStyle = '#e3e7ee'; ctx.fillRect(x0, ry, util, 1);
+      /* Etiqueta (qualidade que não virou coluna) */
+      let wEtq = 0;
+      const fEtq = Math.max(8.5, lh * 0.22), txtEtq = ln.etq.toUpperCase();
+      if (txtEtq) { ctx.font = fonte(700, fEtq); wEtq = ctx.measureText(txtEtq).width + fEtq * 1.0; }
+      /* Modelo */
+      const mod = ln.modelo.toUpperCase();
+      ajustar(ctx, mod, 800, fMod, 8, wMod - 8 - (wEtq ? wEtq + fEtq * 0.6 : 0), false);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#0b1220';
+      ctx.fillText(mod, x0, cy + 1);
+      if (txtEtq) {
+        const ex = x0 + ctx.measureText(mod).width + fEtq * 0.6, eh = fEtq * 1.6;
+        caixa(ctx, ex, cy - eh / 2, wEtq, eh, eh * 0.28);
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = fonte(700, fEtq); ctx.fillStyle = '#374151'; ctx.textAlign = 'center';
+        ctx.fillText(txtEtq, ex + wEtq / 2, cy + 1);
+      }
+      /* Preços */
+      t.cols.forEach((qid, k) => {
+        const it = ln.cel[k], px = x0 + wMod + L.vao + k * (wPreco + L.vao);
+        ctx.textAlign = 'center';
+        if (!it) {
+          ctx.font = fonte(600, fPreco); ctx.fillStyle = '#c4cad4';
+          ctx.fillText('—', px + wPreco / 2, cy + 1);
+          return;
+        }
+        const qc = qid ? qualidade(qid) : null;
+        let fundo = '#dfe3ea', letra = '#0b1220';
+        if (it.semEstoque) { fundo = COR_SEM_ESTOQUE.fundo; letra = COR_SEM_ESTOQUE.texto; algumSemEstoque = true; }
+        else if (qc && qc.destaque) { const qcor = corValida(qc.cor, '#e8590c'); fundo = misturar(qcor, '#ffffff', 0.73); letra = misturar(qcor, '#000000', 0.45); }
+        caixa(ctx, px, cy - ph / 2, wPreco, ph, raio); ctx.fillStyle = fundo; ctx.fill();
+        const txt = it.valor == null ? 'Consultar' : 'R$ ' + valorImagem(it.valor);
+        ajustar(ctx, txt, 800, fPreco, 7, wPreco - 10, false);
+        ctx.fillStyle = letra;
+        ctx.fillText(txt, px + wPreco / 2, cy + 1);
+      });
+    });
+  }
+
+  /* Rodapé: legenda (se houver peça sem estoque) e data */
+  const yR = H - L.rodape, fR = L.rodape * 0.43;
+  ctx.fillStyle = '#d7dce5'; ctx.fillRect(0, yR, W, 1);
+  ctx.font = fonte(400, fR); ctx.fillStyle = '#4b5563'; ctx.textBaseline = 'middle';
+  if (algumSemEstoque) {
+    const sw = fR * 2, sh = fR * 1.1;
+    caixa(ctx, L.pad, yR + L.rodape / 2 - sh / 2, sw, sh, sh * 0.3);
+    ctx.fillStyle = COR_SEM_ESTOQUE.fundo; ctx.fill(); ctx.strokeStyle = COR_SEM_ESTOQUE.borda; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#4b5563'; ctx.textAlign = 'left';
+    ctx.fillText('Aguardando reposição', L.pad + sw + fR * 0.6, yR + L.rodape / 2 + 1);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillText('Atualizado em ' + dataBR(m.atualizadoEm), W - L.pad, yR + L.rodape / 2 + 1);
+}
+let widgetLista = [];
+function nomeWidget(cat, tipo) { return 'widget-' + tipo + '-' + slug(cat.nome) + '-' + hojeISO() + '.png'; }
+function limparWidgets() { widgetLista.forEach(w => { try { URL.revokeObjectURL(w.url); } catch (e) {} }); widgetLista = []; }
+const ICONE_WG = {
+  tablet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M12 8v8M5 9h4M5 12h4M5 15h4M15 9h4M15 12h4M15 15h4"></path></svg>',
+  celular: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M9 6h6M9 9h6M9 12h6M9 15h6"></path></svg>'
+};
+function abrirWidget() {
+  if (exportando) return;
+  const blocos = blocosDaImagem();
+  if (!blocos.length) { avisar('Adicione pelo menos um item antes de gerar a imagem.'); return; }
+  limparWidgets();
+  const nomes = blocos.map(b => b.cat.nome).join(' e ');
+  document.getElementById('wg-corpo').innerHTML =
+    '<h2 id="wg-tit">Imagens para widget</h2>' +
+    '<p>Uma imagem para cada tabela (' + esc(nomes) + '), com a letra grande, para pôr num widget de foto na tela inicial. Para onde é?</p>' +
+    '<div class="wg-op">' +
+      '<button type="button" class="bt" data-acao="wg-tipo" data-tipo="tablet">' + ICONE_WG.tablet + '<span>Tablet<br><small>Deitada, 2 colunas</small></span></button>' +
+      '<button type="button" class="bt" data-acao="wg-tipo" data-tipo="celular">' + ICONE_WG.celular + '<span>Celular<br><small>Em pé, 1 coluna</small></span></button>' +
+    '</div>' +
+    '<div class="acoes"><button type="button" class="bt" data-acao="wg-fechar">Cancelar</button></div>';
+  abrirDialogo(document.getElementById('dlg-widget'));
+}
+function fecharWidget() { fecharDialogo(document.getElementById('dlg-widget')); }
+document.getElementById('dlg-widget').addEventListener('close', limparWidgets);
+async function gerarWidgets(tipo) {
+  if (exportando || !WIDGET[tipo]) return;
+  const blocos = blocosDaImagem();
+  if (!blocos.length) { fecharWidget(); avisar('Adicione pelo menos um item antes de gerar a imagem.'); return; }
+  exportando = true;
+  const corpo = document.getElementById('wg-corpo');
+  corpo.innerHTML = '<h2 id="wg-tit">Imagens para widget</h2><p>Gerando as imagens...</p>';
+  await new Promise(r => setTimeout(r, 30));
+  limparWidgets();
+  try {
+    for (const b of blocos) {
+      let blob = null;
+      for (const e of [WIDGET[tipo].escala, 1.5, 1]) {
+        const cv = document.createElement('canvas');
+        try { desenharWidget(cv, b, tipo, e); blob = await new Promise(r => cv.toBlob(r, 'image/png')); } catch (err) { blob = null; }
+        cv.width = 1; cv.height = 1;
+        if (blob) break;
+      }
+      if (blob) widgetLista.push({ blob: blob, nome: nomeWidget(b.cat, tipo), cat: b.cat.nome, url: URL.createObjectURL(blob) });
+    }
+  } finally { exportando = false; }
+  if (!widgetLista.length) { fecharWidget(); avisar('Não consegui gerar as imagens neste aparelho.'); return; }
+  const comp = podeCompartilharArquivo();
+  corpo.innerHTML =
+    '<h2 id="wg-tit">Imagens prontas (' + (tipo === 'tablet' ? 'tablet' : 'celular') + ')</h2>' +
+    '<p>Salve cada imagem e escolha ela no widget de foto da tela inicial.</p>' +
+    '<div class="wg-lista">' + widgetLista.map((w, i) =>
+      '<div class="wg-item"><img src="' + w.url + '" alt="Imagem de ' + esc(w.cat) + '"><strong>' + esc(w.nome) + '</strong>' +
+      '<div class="grupo-bt"><button type="button" class="bt primario" data-acao="wg-baixar" data-i="' + i + '">Baixar</button>' +
+      (comp ? '<button type="button" class="bt" data-acao="wg-comp" data-i="' + i + '">Compartilhar</button>' : '') + '</div></div>').join('') +
+    '</div>' +
+    '<div class="acoes">' + (widgetLista.length > 1 ? '<button type="button" class="bt" data-acao="wg-todas">Baixar todas</button>' : '') +
+    '<button type="button" class="bt" data-acao="wg-fechar">Fechar</button></div>';
+}
+async function baixarTodosWidgets() {
+  let pasta = false;
+  for (const w of widgetLista.slice()) {
+    if ((await entregar(w.blob, w.nome)) === 'pasta') pasta = true;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  avisar(widgetLista.length + ' imagens salvas' + (pasta ? ' na pasta escolhida.' : '. Se o navegador perguntar, permita baixar vários arquivos.'), null, 'ok');
 }
 
 /* Compartilhar: abre o menu de compartilhar do aparelho (WhatsApp, Telegram, e-mail...). */
